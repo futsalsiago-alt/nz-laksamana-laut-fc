@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NZ LAKSAMANA LAUT FC</title>
+<style>
+body{font-family:Arial;background:#eef3ef;margin:0;color:#173c2d}
+header{background:#124a35;color:white;padding:24px;text-align:center}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;border-radius:12px;padding:15px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+button{padding:10px;border:0;border-radius:8px;background:#176c4b;color:white;cursor:pointer}
+input{padding:10px;border:1px solid #ccc;border-radius:7px;max-width:100%}
+.player{display:flex;justify-content:space-between;align-items:center;padding:9px;border-bottom:1px solid #ddd;gap:8px}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:9px;background:#f1f6f2;border-radius:8px;margin:5px 0;gap:6px}
+.stat button{padding:7px 12px}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+nav button{flex:1}
+h2{font-size:18px}
+.small{font-size:12px;color:#63776b}
+</style>
+</head>
+<body>
+<header>
+<h2>⚽ NZ LAKSAMANA LAUT FC</h2>
+<p>PLAYER STATISTICS DASHBOARD</p>
+<h1 id="score">0 - 0</h1>
+<p>PERTANDINGAN</p>
+<input id="opponentName" placeholder="Nama tim lawan">
+</header>
+<main>
+<div class="card">
+<h2>⏱ Waktu Pertandingan</h2>
+<h1 id="timer">00:00</h1>
+<button onclick="start()">Mulai</button>
+<button onclick="pause()">Jeda</button>
+<button onclick="resetTimer()">Reset</button>
+</div>
+<nav>
+<button onclick="show('players')">Pemain NZ</button>
+<button onclick="show('opponent')">Tim Lawan</button>
+<button onclick="show('report')">Rekap</button>
+</nav>
+<section id="players" class="card">
+<h2>14 Pemain NZ LAKSAMANA</h2>
+<div id="roster"></div>
+<div id="detail"></div>
+</section>
+<section id="opponent" class="card" hidden>
+<h2>STATISTIK TIM LAWAN</h2>
+<div id="away"></div>
+</section>
+<section id="report" class="card" hidden>
+<h2>REKAP STATISTIK</h2>
+<div id="summary"></div>
+<button onclick="download()">Download CSV</button>
+</section>
+<div class="card">
+<p class="small">Data otomatis tersimpan di browser iPad ini.</p>
+<button onclick="clearData()" style="background:#b33">Reset seluruh pertandingan</button>
+</div>
+</main>
+<script>
+const names=['Abok','Ilham','Reval','Rian','Demas','Reza','Venus','Said','Azay','Jhonny','Aan','Ferdi','Desta','Kiki'];
+const fields=['Shoot On','Shoot Off','Intercept','Goal','Assist','Yellow Card','Red Card'];
+const keys=['on','off','intercept','goal','assist','yellow','red'];
+const awayFields=['Shoot On','Shoot Off','Yellow Card','Red Card'];
+const awayKeys=['on','off','yellow','red'];
+const blank=()=>Object.fromEntries(keys.map(k=>[k,0]));
+let data=JSON.parse(localStorage.getItem('nzl-data')||'null')||names.map((name,i)=>({name,num:i+1,minutes:0,stats:blank()}));
+let away=JSON.parse(localStorage.getItem('nzl-away')||'null')||{on:0,off:0,yellow:0,red:0};
+let selected=0,seconds=0,started=0,clock=null;
+function save(){localStorage.setItem('nzl-data',JSON.stringify(data));localStorage.setItem('nzl-away',JSON.stringify(away));}
+function show(id){['players','opponent','report'].forEach(x=>document.getElementById(x).hidden=x!==id);render();}
+function total(k){return data.reduce((a,p)=>a+p.stats[k],0);}
+function render(){
+document.getElementById('score').textContent=total('goal')+' - '+away.goal;
+document.getElementById('roster').innerHTML=data.map((p,i)=>`<div class="player"><b>${p.num}. ${p.name}</b><button onclick="selectPlayer(${i})">${i===selected?'Dipilih':'Pilih'}</button></div>`).join('');
+let p=data[selected];
+document.getElementById('detail').innerHTML='<h3>Statistik: '+p.name+'</h3>'+fields.map((f,i)=>`<div class="stat">${f}<span><button onclick="change(${i},-1)">−</button> <b>${p.stats[keys[i]]}</b> <button onclick="change(${i},1)">+</button></span></div>`).join('')+`<p>Waktu bermain (menit)</p><input id="minutes" type="number" min="0" value="${p.minutes}"><button onclick="saveMinutes()">Simpan Menit</button>`;
+document.getElementById('away').innerHTML=awayFields.map((f,i)=>`<div class="stat">${f}<span><button onclick="changeAway(${i},-1)">−</button> <b>${away[awayKeys[i]]}</b> <button onclick="changeAway(${i},1)">+</button></span></div>`).join('');
+document.getElementById('summary').innerHTML='<h3>NZ LAKSAMANA LAUT FC</h3>'+fields.map((f,i)=>`<p>${f}: <b>${total(keys[i])}</b></p>`).join('')+'<p>Total menit pemain: '+data.reduce((a,p)=>a+p.minutes,0)+'</p><h3>Tim Lawan</h3>'+awayFields.map((f,i)=>`<p>${f}: ${away[awayKeys[i]]}</p>`).join('')+'<h3>Gol terbanyak</h3>'+[...data].sort((a,b)=>b.stats.goal-a.stats.goal).map(p=>`<p>${p.name}: ${p.stats.goal} gol</p>`).join('');
+save();
+}
+function selectPlayer(i){selected=i;render();}
+function change(i,d){data[selected].stats[keys[i]]=Math.max(0,data[selected].stats[keys[i]]+d);render();}
+function changeAway(i,d){away[awayKeys[i]]=Math.max(0,away[awayKeys[i]]+d);render();}
+function saveMinutes(){data[selected].minutes=Math.max(0,Number(document.getElementById('minutes').value)||0);render();}
+function start(){if(clock)return;started=Date.now();clock=setInterval(()=>{let t=seconds+Math.floor((Date.now()-started)/1000);document.getElementById('timer').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');},500);}
+function pause(){if(!clock)return;seconds+=Math.floor((Date.now()-started)/1000);clearInterval(clock);clock=null;}
+function resetTimer(){pause();seconds=0;document.getElementById('timer').textContent='00:00';}
+function download(){
+let rows=[['Nama','Nomor',...fields,'Menit']];
+data.forEach(p=>rows.push([p.name,p.num,...keys.map(k=>p.stats[k]),p.minutes]));
+rows.push([],['TIM LAWAN'],...awayFields.map((f,i)=>[f,away[awayKeys[i]]]));
+let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='NZ-Laksamana-Statistik.csv';a.click();
+}
+function clearData(){if(!confirm('Hapus semua statistik?'))return;data=names.map((name,i)=>({name,num:i+1,minutes:0,stats:blank()}));away={on:0,off:0,yellow:0,red:0,goal:0};resetTimer();render();}
+render();
+</script>
+</body>
+</html>
